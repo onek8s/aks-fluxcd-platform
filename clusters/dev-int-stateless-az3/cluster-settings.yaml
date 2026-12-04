@@ -16,9 +16,6 @@ metadata:
   namespace: flux-system
 data:
   cluster_name: "${cluster_name}"
-  # The cell's exposure, `int` (OneK8s design decision D52): internal and external workloads never
-  # share a cluster; this one runs the internal zones of the enabled countries only (zones.yaml).
-  cluster_exposure: "${cluster_exposure}"
   azure_tenant_id: "${azure_tenant_id}"
   # The environment's platform Key Vault - the gateways' certificates, the Grafana Cloud credentials -
   # and the identity flux-system's `key-vault` service account reads it as. A namespace reads the
