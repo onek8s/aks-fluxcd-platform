@@ -44,7 +44,7 @@ infrastructure/
                           # environment's Grafana Cloud stack
   image-verification/     # Ratify's configuration for AKS Image Integrity: the platform's signing
                           # certificate, the registry's signatures, the Notation trust policy
-  storage/                # the `portable-disk` StorageClass, whose disks outlive the cluster
+  storage/                # per zone the `portable-disk-<zone>` StorageClass, whose disks outlive the cluster
   tenant/                 # what every tenant namespace gets (its `key-vault` service account and SecretStore,
                           # its default service account), applied by aks-terraform tenants/'s `<namespace>-access`
 ```
@@ -298,17 +298,22 @@ add-on's customization allow list. Everything else of restricted they meet.
 ## Persistent volumes
 
 AKS's own StorageClasses put a volume's disk in the cluster's node resource group, which AKS deletes
-together with the cluster. `portable-disk` (`infrastructure/storage`) puts it in
+together with the cluster. `portable-disk-<zone>` (`infrastructure/storage`, applied once per isolation
+zone) puts it in
 `portable_disk_resource_group_name` instead - the resource group the environment's clusters and
 their shared resources are in - so the disk outlives the cluster it was created in, and can be
 attached to the next one:
 
 - `StandardSSD_ZRS`: zone-redundant, so the disk attaches to a node in any zone of the region.
+- Encrypted with the isolation zone's own key `key-sf-pv-<zone>` (OneK8s design section 4.2), through
+  the zone's disk encryption set: aks-terraform's shared/ creates it (`portable_disk_zones`) and the
+  cluster hands it over as `portable_disk_encryption_set_id_<zone>`. Disabling one zone's key makes
+  that zone's data unreadable and leaves the other zones alone.
 - `reclaimPolicy: Retain`: deleting the PVC, or the cluster, never deletes the disk. A disk nobody
   needs any more is deleted in Azure by hand.
-- **The only storage in the users' namespaces.** Azure Policy - the platform's one policy engine,
-  assigned by azure-landing-zone `stacks/aks-policy` - refuses a PersistentVolumeClaim on any other
-  class (`portable-storage-only`, effect Deny) - or on none, which the API server would turn into
+- **The only storage in a zone's namespaces, the zone's own class.** Azure Policy - the platform's one policy engine,
+  assigned by azure-landing-zone `stacks/aks-policy` - refuses a PersistentVolumeClaim of a
+  `<zone>-*` namespace on any other class, another zone's included (`portable-storage-only`, effect Deny) - or on none, which the API server would turn into
   AKS's `default` - and a pod with an inline `csi` volume. Every namespace is a user's but
   Kubernetes' and AKS's and the platform's own (`flux-system`, `external-secrets`, `external-dns` and
   the zones' and the platform's gateway and secrets namespaces), the assignment's excluded
@@ -321,7 +326,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: data
 spec:
-  storageClassName: portable-disk
+  storageClassName: portable-disk-int-fi
   accessModes: [ReadWriteOnce]
   resources:
     requests:

@@ -28,6 +28,6 @@ data:
   dns_identity_client_id: "${dns_identity_client_id}"
   # A double quote, for the Kustomizations that substitute from this ConfigMap.
   quote: '"'
-  # Where the disks of the `portable-disk` StorageClass go (infrastructure/storage): the resource
+  # Where the disks of the `portable-disk-<zone>` StorageClasses go (infrastructure/storage): the resource
   # group of both clusters and what they share, rather than this cluster's node resource group.
   portable_disk_resource_group_name: "${portable_disk_resource_group_name}"

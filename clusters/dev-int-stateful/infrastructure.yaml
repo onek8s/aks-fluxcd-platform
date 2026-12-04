@@ -53,12 +53,13 @@ spec:
       - kind: ConfigMap
         name: cluster-settings
 ---
-# The StorageClass whose disks outlive the cluster, outside its node resource group (see
-# infrastructure/storage). On its own: nothing waits for it, and it waits for nothing.
+# Per isolation zone, the StorageClass whose disks outlive the cluster, outside its node resource
+# group, encrypted with the zone's own key (see infrastructure/storage); one Kustomization per zone of
+# aks-terraform's portable_disk_zones. On its own: nothing waits for it, and it waits for nothing.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: storage
+  name: storage-int-fi
   namespace: flux-system
 spec:
   interval: 10m
@@ -71,6 +72,9 @@ spec:
   prune: true
   wait: true
   postBuild:
+    substitute:
+      zone: int-fi
+      portable_disk_encryption_set_id: "${portable_disk_encryption_set_id_int_fi}"
     substituteFrom:
       - kind: ConfigMap
         name: cluster-settings
