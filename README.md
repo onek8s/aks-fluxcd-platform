@@ -55,7 +55,7 @@ infrastructure/
 - `infrastructure/controllers/` comes first: its Kustomization waits for the controllers, so what
   needs their CRDs follows it with `dependsOn: [{ name: infra-controllers }]`. Nothing waits for a
   zone, so one that does not come up holds back no other.
-- Adding an isolation zone - `int-<country>` or `ext-<country>`: exposure is the zone's alone (design v5.3),
+- Adding an isolation zone - `int-<country>` or `ext-<country>`: exposure is the zone's alone (design v5.4),
   so a cell can run both - is a `zone-<zone>` and a `firewall-egress-<zone>` Kustomization (with its
   `zone_exposure`) in the `zones.yaml` of every cell that runs it, and the zone in
   aks-terraform (`shared/`: `isolation_zones`; each cell: `isolation_zones` and `zone_node_pools`).
