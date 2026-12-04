@@ -13,19 +13,27 @@
 #     takes the workload over binds it again with a PersistentVolume naming the disk's resource ID;
 #     see the README, "Persistent volumes". A disk no longer wanted is deleted in Azure by hand.
 #   - WaitForFirstConsumer: the disk is created once a pod is scheduled, in a zone that pod can use.
+#   - One class per isolation zone, `portable-disk-${zone}` (this directory is applied once per zone,
+#     like infrastructure/zones): its disks are encrypted with the zone's own key `key-sf-pv-<zone>`
+#     through the zone's disk encryption set (OneK8s design section 4.2, R28), which aks-terraform's
+#     shared/ creates and hands over as `portable_disk_encryption_set_id_<zone>`.
 #
 # It is not the default class - AKS keeps `default` as that and puts it back if changed - so a PVC
-# names `storageClassName: portable-disk`. In the users' namespaces it is the only class there is:
-# Azure Policy (azure-landing-zone stacks/aks-policy, `portable-storage-only`) refuses a claim on
-# any other, or on none.
+# names `storageClassName: portable-disk-<zone>`. In a zone's namespaces it is the only class there
+# is: Azure Policy (azure-landing-zone stacks/aks-policy, `portable-storage-only`) refuses a claim on
+# any other - another zone's included - or on none.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
-  name: portable-disk
+  name: portable-disk-${zone}
+  labels:
+    platform/zone: ${zone}
 provisioner: disk.csi.azure.com
 parameters:
   skuName: StandardSSD_ZRS
   resourceGroup: ${portable_disk_resource_group_name}
+  diskEncryptionSetID: ${portable_disk_encryption_set_id}
+  diskEncryptionType: EncryptionAtRestWithCustomerKey
 reclaimPolicy: Retain
 volumeBindingMode: WaitForFirstConsumer
 allowVolumeExpansion: true
