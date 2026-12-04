@@ -55,8 +55,9 @@ infrastructure/
 - `infrastructure/controllers/` comes first: its Kustomization waits for the controllers, so what
   needs their CRDs follows it with `dependsOn: [{ name: infra-controllers }]`. Nothing waits for a
   zone, so one that does not come up holds back no other.
-- Adding an isolation zone - a new country is one per exposure - is a `zone-<zone>` and a
-  `firewall-egress-<zone>` Kustomization in the `zones.yaml` of every cell of its exposure, and the zone in
+- Adding an isolation zone - `int-<country>` or `ext-<country>`: exposure is the zone's alone (design v5.4),
+  so a cell can run both - is a `zone-<zone>` and a `firewall-egress-<zone>` Kustomization (with its
+  `zone_exposure`) in the `zones.yaml` of every cell that runs it, and the zone in
   aks-terraform (`shared/`: `isolation_zones`; each cell: `isolation_zones` and `zone_node_pools`).
 
 The Kustomizations use `sourceRef: { kind: GitRepository, name: platform }` - the GitRepository the
@@ -203,12 +204,12 @@ and App Routing's Gateway API implementation, which serves them:
 - A team's route attaches to its zone's Gateway (`namespace: <zone>-gateway`, `name: <zone>`) and
   names its hostnames, below the zone's domain - which aks-terraform gives the team's Flux
   configuration as `${zone_domain}`. A route in another zone's namespace is not accepted.
-- **DNS** (`infrastructure/external-dns`, and `internal/` in an internal cluster): App Routing's managed
+- **DNS** (`infrastructure/external-dns`, and `internal/` in a cell with internal zones): App Routing's managed
   external-dns, two `ClusterExternalDNS` resources naming their zones by resource ID - AKS runs and
   upgrades the Deployments; nothing of them is in this repository but the two resources:
   - `external-dns-ext`: the routes of the Gateways labelled `platform/exposure: ext` - the external
     zones' and the platform's - as A records to the gateway's public address, in the public zone.
-  - `external-dns-int` (internal clusters only): the routes of `platform/exposure: int` Gateways, as A records to the internal
+  - `external-dns-int` (cells with internal zones): the routes of `platform/exposure: int` Gateways, as A records to the internal
     load balancer's address, in the internal zones' Azure Private DNS zones
     (`int-fi.dev.onek8s.lol`, ...; aks-terraform's `shared/`), which resolve inside the cells only.
 
@@ -239,7 +240,6 @@ and handed to the Kustomizations through `postBuild.substituteFrom`:
 | `key_vault_url`, `key_vault_url_<namespace>`, `key_vault_client_id_<namespace>` | aks-terraform | The platform vault, a namespace's vault, and the identity each namespace's `key-vault` service account reads its share as. The zones' gateways' client IDs go straight into `zones.yaml`. |
 | `dns_zone_name`, `dns_zone_id`, `dns_identity_client_id`, `internal_dns_zone_ids` | aks-terraform | The public zone (name and resource ID), the internal zones' resource IDs as a YAML flow sequence (internal clusters only), and the identity that writes them. |
 | `cluster_name`, `azure_tenant_id` | aks-terraform | The cluster's name, and the tenant the identities live in. |
-| `cluster_exposure` | aks-terraform | `int` or `ext`: the cluster's exposure (design decision D52) - which zones and external-dns releases it runs. |
 | `flux_webhook_hostname` | this repository | The platform gateway's hostname, this cluster's own, below `onek8s.lol`. |
 
 The ones aks-terraform sets are Azure facts and are never written here: it gives them to the
